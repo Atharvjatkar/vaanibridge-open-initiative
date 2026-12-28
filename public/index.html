@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VaaniBridge — Multilingual Civic &amp; Form Simplifier</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">VB</div>
+          <div>
+            <h1>VaaniBridge</h1>
+            <p class="subtitle">Multilingual Civic &amp; Form Simplifier · Powered by Sarvam AI</p>
+          </div>
+        </div>
+        <div class="status-badges">
+          <span class="pill track-pill">Track 8 · Open Initiative</span>
+          <span id="modeBadge" class="pill mode-pill">Checking mode…</span>
+        </div>
+      </header>
+
+      <main class="workspace-grid">
+        <!-- Left column: Input & Samples -->
+        <section class="panel input-panel" aria-labelledby="input-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="input-heading">1. Paste or Pick a Civic Document</h2>
+              <p class="hint">Legal notices, rental clauses, hospital bills, or bank KYC letters.</p>
+            </div>
+          </div>
+
+          <div class="samples-bar" aria-label="Sample documents">
+            <span class="label-small">Quick Samples:</span>
+            <div id="sampleButtons" class="sample-buttons"></div>
+          </div>
+
+          <form id="simplifyForm" class="simplify-form">
+            <div class="form-row-2">
+              <label class="field">
+                <span>Document Title (Optional)</span>
+                <input
+                  id="docTitle"
+                  type="text"
+                  placeholder="e.g., Water Bill Arrears Notice"
+                  maxlength="120"
+                />
+              </label>
+
+              <label class="field">
+                <span>Target Indian Language</span>
+                <select id="targetLanguage" required></select>
+              </label>
+            </div>
+
+            <label class="field">
+              <span>Original Document / Form Text</span>
+              <textarea
+                id="docText"
+                rows="8"
+                required
+                placeholder="Paste any dense government, legal, medical, rental, or banking notice here..."
+              ></textarea>
+            </label>
+
+            <div class="form-footer">
+              <span id="charCount" class="char-count">0 characters</span>
+              <div class="actions">
+                <button type="button" id="clearBtn" class="btn btn-secondary">Clear</button>
+                <button type="submit" id="submitBtn" class="btn btn-primary">
+                  Simplify &amp; Translate
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <div class="history-section">
+            <div class="history-header">
+              <h3>Saved Civic Briefs</h3>
+              <span id="historyCount" class="count-chip">0</span>
+            </div>
+            <div id="historyList" class="history-list">
+              <p class="empty-note">Simplified documents will be saved here for quick recall.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right column: Simplified Multilingual Output -->
+        <section class="panel output-panel" aria-labelledby="output-heading">
+          <div id="emptyState" class="empty-state">
+            <div class="empty-icon" aria-hidden="true">ॐ / अ / அ</div>
+            <h2 id="output-heading">Ready to Bridge Complex Paperwork</h2>
+            <p>
+              Select a sample notice or paste your own document on the left, choose an Indian language,
+              and VaaniBridge will generate:
+            </p>
+            <ul>
+              <li><strong>Plain-Language Breakdown</strong> (Sarvam-M)</li>
+              <li><strong>Translated Citizen Summary</strong> (Mayura Translate)</li>
+              <li><strong>Action Checklist &amp; Jargon Buster</strong></li>
+              <li><strong>Audio &amp; Speech-Script Preview</strong> (Bulbul TTS)</li>
+            </ul>
+          </div>
+
+          <div id="resultView" class="result-view hidden">
+            <div class="result-header">
+              <div>
+                <div class="result-tags">
+                  <span id="resCategory" class="tag">Notice</span>
+                  <span id="resUrgency" class="tag tag-urgency">Medium Urgency</span>
+                  <span id="resLang" class="tag tag-lang">Hindi</span>
+                </div>
+                <h2 id="resTitle">Document Breakdown</h2>
+              </div>
+              <div id="sarvamBadges" class="sarvam-badges"></div>
+            </div>
+
+            <!-- Key Facts Strip -->
+            <div id="keyFactsStrip" class="facts-strip"></div>
+
+            <!-- Plain & Translated Summaries -->
+            <div class="cards-2col">
+              <article class="card">
+                <div class="card-head">
+                  <h3>Plain English Summary</h3>
+                  <button type="button" class="copy-btn" data-copy="plain">Copy</button>
+                </div>
+                <p id="resPlainSummary" class="summary-text"></p>
+              </article>
+
+              <article class="card card-accent">
+                <div class="card-head">
+                  <h3 id="translatedHeading">Translated Summary</h3>
+                  <button type="button" class="copy-btn" data-copy="translated">Copy</button>
+                </div>
+                <p id="resTranslatedSummary" class="summary-text native-text"></p>
+              </article>
+            </div>
+
+            <!-- Action Checklist -->
+            <article class="card">
+              <div class="card-head">
+                <h3>Action Checklist</h3>
+                <span id="checklistProgress" class="progress-text">0 / 0 done</span>
+              </div>
+              <ul id="resChecklist" class="checklist"></ul>
+            </article>
+
+            <!-- Jargon Buster & Speech Preview -->
+            <div class="cards-2col">
+              <article class="card">
+                <div class="card-head">
+                  <h3>Jargon Buster</h3>
+                </div>
+                <dl id="resJargon" class="jargon-list"></dl>
+              </article>
+
+              <article class="card">
+                <div class="card-head">
+                  <h3>Audio &amp; Speech-Script Preview</h3>
+                  <span class="mini-pill">Bulbul TTS</span>
+                </div>
+                <div class="audio-controls">
+                  <audio id="audioPlayer" class="hidden" controls></audio>
+                  <div id="speechFallbackBar" class="speech-bar">
+                    <button type="button" id="speakBtn" class="btn btn-primary btn-sm">
+                      Play Read-Aloud Preview
+                    </button>
+                    <button type="button" id="stopSpeakBtn" class="btn btn-secondary btn-sm hidden">
+                      Stop
+                    </button>
+                    <span id="speechStatus" class="speech-status">Ready</span>
+                  </div>
+                </div>
+                <p id="resSpeechScript" class="speech-script native-text"></p>
+              </article>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    <script src="/app.js"></script>
+  </body>
+</html>

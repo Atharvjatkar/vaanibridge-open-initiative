@@ -1,0 +1,22 @@
+{
+  "name": "vaanibridge",
+  "version": "1.0.0",
+  "description": "VaaniBridge — Multilingual Civic & Form Simplifier powered by Sarvam AI (Track 8: Open Initiative)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "keywords": [
+    "sarvam-ai",
+    "civic-tech",
+    "multilingual",
+    "accessibility",
+    "india",
+    "hackathon"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
