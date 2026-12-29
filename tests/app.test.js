@@ -256,6 +256,19 @@ test('integrates Sarvam-M, Mayura Translate, and Bulbul TTS when SARVAM_API_KEY 
     for (const call of recordedCalls) {
       assert.equal(call.init.headers['api-subscription-key'], 'test-sarvam-key-123');
     }
+
+    const askRes = await fetch(`${ctx.baseUrl}/api/ask`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        question: 'What happens if I miss the deadline?',
+        documentText: 'Complete KYC for account 4819 before 30 May 2026 to avoid debit-freeze.',
+        targetLanguage: 'ta-IN'
+      })
+    });
+    assert.equal(askRes.status, 200);
+    const askBody = await askRes.json();
+    assert.ok(askBody.answer);
   } finally {
     await ctx.close();
   }

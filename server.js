@@ -4,6 +4,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const sarvamSuite = require('./sarvam-suite');
 
 const DEFAULT_PORT = Number(process.env.PORT) || 3008;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -20,12 +21,12 @@ const MIME_TYPES = {
 };
 
 const SUPPORTED_LANGUAGES = [
-  { code: 'hi-IN', name: 'Hindi', nativeName: 'हिन्दी', speaker: 'anushka' },
-  { code: 'ta-IN', name: 'Tamil', nativeName: 'தமிழ்', speaker: 'anushka' },
-  { code: 'te-IN', name: 'Telugu', nativeName: 'తెలుగు', speaker: 'anushka' },
-  { code: 'kn-IN', name: 'Kannada', nativeName: 'ಕನ್ನಡ', speaker: 'anushka' },
-  { code: 'mr-IN', name: 'Marathi', nativeName: 'मराठी', speaker: 'anushka' },
-  { code: 'bn-IN', name: 'Bengali', nativeName: 'বাংলা', speaker: 'anushka' }
+  { code: 'hi-IN', name: 'Hindi', nativeName: 'हिन्दी', speaker: 'shubh_enhi_ads' },
+  { code: 'ta-IN', name: 'Tamil', nativeName: 'தமிழ்', speaker: 'shubh_enhi_ads' },
+  { code: 'te-IN', name: 'Telugu', nativeName: 'తెలుగు', speaker: 'shubh_enhi_ads' },
+  { code: 'kn-IN', name: 'Kannada', nativeName: 'ಕನ್ನಡ', speaker: 'shubh_enhi_ads' },
+  { code: 'mr-IN', name: 'Marathi', nativeName: 'मराठी', speaker: 'shubh_enhi_ads' },
+  { code: 'bn-IN', name: 'Bengali', nativeName: 'বাংলা', speaker: 'roopa_bn_conversational' }
 ];
 
 const LANGUAGE_MAP = new Map(SUPPORTED_LANGUAGES.map((lang) => [lang.code, lang]));
@@ -444,7 +445,8 @@ async function callSarvamLive({ text, title, category, targetLanguage, speaker, 
     method: 'POST',
     headers,
     body: JSON.stringify({
-      model: 'sarvam-m',
+      model: 'sarvam-105b',
+      reasoning_effort: 'low',
       temperature: 0.2,
       messages: [
         {
@@ -480,22 +482,31 @@ async function callSarvamLive({ text, title, category, targetLanguage, speaker, 
       ? parsed.checklist.map((item) => String(item))
       : buildSimulatedAnalysis(text, { title, category, targetLanguage }).checklist.map((c) => c.text);
 
-  // 2. Mayura Translate: Translate summary + checklist items
+  // 2. Mayura / Sarvam Translate: Translate summary + checklist items (auto-fallback to sarvam-translate:v1)
   const translateText = async (input) => {
-    const trRes = await fetchImpl('https://api.sarvam.ai/translate', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
+    const attempt = async (modelName) => {
+      const payload = {
         input,
         source_language_code: 'en-IN',
         target_language_code: lang.code,
-        model: 'mayura:v1',
-        mode: 'formal'
-      })
-    });
+        model: modelName
+      };
+      if (modelName === 'mayura:v1') payload.mode = 'formal';
+      const trRes = await fetchImpl('https://api.sarvam.ai/translate', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload)
+      });
+      return trRes;
+    };
+
+    let trRes = await attempt('mayura:v1');
+    if (!trRes.ok) {
+      trRes = await attempt('sarvam-translate:v1');
+    }
     if (!trRes.ok) {
       const errBody = await trRes.text().catch(() => '');
-      throw new Error(`Mayura Translate error (${trRes.status}): ${errBody || trRes.statusText}`);
+      throw new Error(`Translate error (${trRes.status}): ${errBody || trRes.statusText}`);
     }
     const trJson = await trRes.json();
     return trJson.translated_text || input;
@@ -525,10 +536,10 @@ async function callSarvamLive({ text, title, category, targetLanguage, speaker, 
       method: 'POST',
       headers,
       body: JSON.stringify({
-        inputs: [ttsInput],
-        target_language_code: lang.code,
-        speaker: speaker || lang.speaker || 'anushka',
-        model: 'bulbul:v2',
+        text: ttsInput,
+        language_code: lang.code,
+        speaker: speaker || lang.speaker || 'shubh_enhi_ads',
+        model: 'bulbul:v4-flash',
         enable_preprocessing: true
       })
     });
@@ -665,6 +676,17 @@ function createServer(options = {}) {
     const pathname = url.pathname;
 
     try {
+      if (
+        await sarvamSuite.handleSarvamRoutes(req, res, pathname, (req.method || 'GET').toUpperCase(), {
+          apiKey,
+          fetchImpl,
+          appName: 'VaaniBridge',
+          appRole: 'multilingual civic, legal & banking notice simplifier',
+        })
+      ) {
+        return;
+      }
+
       if (req.method === 'GET' && pathname === '/api/health') {
         sendJson(res, 200, {
           status: 'ok',
@@ -690,6 +712,61 @@ function createServer(options = {}) {
       if (req.method === 'GET' && pathname === '/api/history') {
         const store = readStore(dataFile);
         sendJson(res, 200, { documents: store.documents });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/ask') {
+        const body = await readJsonBody(req);
+        const question = typeof body.question === 'string' ? body.question.trim() : '';
+        const documentText = typeof body.documentText === 'string' ? body.documentText.trim() : '';
+        const targetLanguage = typeof body.targetLanguage === 'string' ? body.targetLanguage : 'hi-IN';
+        if (!question || !documentText) {
+          sendJson(res, 400, { error: 'question and documentText are required.' });
+          return;
+        }
+        const fallbackAns = `Based on this notice: follow the action checklist in order, note any deadlines/amounts highlighted above, and keep your reference number ready when contacting the issuing office.`;
+        if (!apiKey) {
+          sendJson(res, 200, { provider: 'simulated', answer: fallbackAns, translatedAnswer: null });
+          return;
+        }
+        try {
+          const chat = await sarvamSuite.chatCompletion({
+            apiKey,
+            fetchImpl,
+            model: 'sarvam-105b-conversations',
+            temperature: 0.3,
+            maxTokens: 320,
+            messages: [
+              {
+                role: 'system',
+                content: 'You are VaaniBridge, helping Indian citizens understand official notices in plain, accurate, reassuring terms in 2-3 sentences.'
+              },
+              {
+                role: 'user',
+                content: `Notice:\n${documentText.slice(0, 1500)}\n\nCitizen question: ${question}`
+              }
+            ]
+          });
+          const answer = chat.content || fallbackAns;
+          let translatedAnswer = null;
+          if (targetLanguage && targetLanguage !== 'en-IN') {
+            try {
+              const tr = await sarvamSuite.translateText({
+                apiKey,
+                fetchImpl,
+                input: answer,
+                sourceLanguageCode: 'en-IN',
+                targetLanguageCode: targetLanguage
+              });
+              translatedAnswer = tr.translatedText || null;
+            } catch {
+              translatedAnswer = null;
+            }
+          }
+          sendJson(res, 200, { provider: 'sarvam', answer, translatedAnswer });
+        } catch {
+          sendJson(res, 200, { provider: 'simulated', answer: fallbackAns, translatedAnswer: null });
+        }
         return;
       }
 
@@ -801,10 +878,12 @@ function createServer(options = {}) {
 }
 
 if (require.main === module) {
+  sarvamSuite.loadDotEnv(path.join(__dirname, '.env'));
+  const port = Number(process.env.PORT) || DEFAULT_PORT;
   const server = createServer();
-  server.listen(DEFAULT_PORT, () => {
+  server.listen(port, () => {
     const mode = process.env.SARVAM_API_KEY ? 'LIVE Sarvam AI' : 'Local Simulation';
-    console.log(`VaaniBridge running at http://localhost:${DEFAULT_PORT} (${mode} mode)`);
+    console.log(`VaaniBridge running at http://localhost:${port} (${mode} mode)`);
   });
 }
 

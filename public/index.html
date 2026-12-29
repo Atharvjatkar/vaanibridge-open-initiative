@@ -97,10 +97,10 @@
               and VaaniBridge will generate:
             </p>
             <ul>
-              <li><strong>Plain-Language Breakdown</strong> (Sarvam-M)</li>
-              <li><strong>Translated Citizen Summary</strong> (Mayura Translate)</li>
+              <li><strong>Plain-Language Breakdown</strong> (Sarvam 105B)</li>
+              <li><strong>Translated Citizen Summary</strong> (Mayura / Sarvam Translate)</li>
               <li><strong>Action Checklist &amp; Jargon Buster</strong></li>
-              <li><strong>Audio &amp; Speech-Script Preview</strong> (Bulbul TTS)</li>
+              <li><strong>Audio &amp; Speech-Script Preview</strong> (Bulbul v4 TTS)</li>
             </ul>
           </div>
 
@@ -177,6 +177,19 @@
                 <p id="resSpeechScript" class="speech-script native-text"></p>
               </article>
             </div>
+
+            <!-- Citizen Follow-up Q&A -->
+            <article class="card">
+              <div class="card-head">
+                <h3>Ask About This Notice</h3>
+                <span class="mini-pill">Sarvam 105B + Translate</span>
+              </div>
+              <form id="askForm" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.6rem;">
+                <input id="askInput" type="text" placeholder="e.g. What happens if I miss this deadline?" style="flex:1;min-width:220px;" required />
+                <button id="askBtn" type="submit" class="btn btn-primary btn-sm">Ask</button>
+              </form>
+              <p id="askAnswer" class="summary-text native-text" style="margin:0;"></p>
+            </article>
           </div>
         </section>
       </main>
@@ -184,5 +197,6 @@
 
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
     <script src="/app.js"></script>
+    <script src="/sarvam-widget.js" defer></script>
   </body>
 </html>

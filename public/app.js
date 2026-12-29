@@ -364,6 +364,39 @@
 
   els.stopSpeakBtn.addEventListener('click', stopSpeech);
 
+  const askForm = document.getElementById('askForm');
+  const askInput = document.getElementById('askInput');
+  const askBtn = document.getElementById('askBtn');
+  const askAnswer = document.getElementById('askAnswer');
+  if (askForm) {
+    askForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.currentDoc) return;
+      const q = (askInput.value || '').trim();
+      if (!q) return;
+      askBtn.disabled = true;
+      askBtn.textContent = 'Asking...';
+      try {
+        const res = await api('/api/ask', {
+          method: 'POST',
+          body: JSON.stringify({
+            question: q,
+            documentText: state.currentDoc.originalText || state.currentDoc.plainSummary,
+            targetLanguage: state.currentDoc.targetLanguage || 'hi-IN'
+          })
+        });
+        askAnswer.textContent = res.translatedAnswer
+          ? `${res.translatedAnswer}\n\n(${res.answer})`
+          : res.answer;
+      } catch (err) {
+        askAnswer.textContent = err.message;
+      } finally {
+        askBtn.disabled = false;
+        askBtn.textContent = 'Ask';
+      }
+    });
+  }
+
   async function init() {
     try {
       const [health, samples, history] = await Promise.all([

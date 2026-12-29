@@ -1,67 +1,84 @@
 # VaaniBridge — Multilingual Civic & Form Simplifier
 
-**Track 8: Open Initiative** (`OPEN TRACK · YOUR IDEA`)  
-*Built with zero external npm dependencies using Node.js v22 built-ins (`http`, `fs`, `path`, `crypto`, `node:test`, `node:assert`).*
+> **Track 8: Open Initiative** (`OPEN TRACK · YOUR IDEA`)  
+> *Built with zero external npm dependencies using Node.js v22 built-ins (`http`, `fs`, `path`, `crypto`, `node:test`, `node:assert`).*
 
-VaaniBridge helps citizens decode intimidating legal, municipal, medical, and banking notices into plain language, an actionable checklist, a jargon-free summary in their preferred Indian language, and an audio-ready speech script.
+VaaniBridge helps Indian citizens decode intimidating legal, municipal, medical, and banking notices into plain language, an actionable checklist, a jargon-free summary in their preferred Indian language, spoken Bulbul v4 audio, and interactive follow-up Q&A.
 
 ---
 
-## Sarvam AI Products Integrated
+## Sarvam AI Deep Integration
 
-| Product | Endpoint | Role in VaaniBridge |
+| Sarvam Capability | Model / Endpoint | Role in VaaniBridge |
 | --- | --- | --- |
-| **Sarvam-M** | `https://api.sarvam.ai/v1/chat/completions` | Breaks dense civic, legal, rental, medical, and banking notices into plain English summaries, extracted deadlines/amounts, jargon explanations, and step-by-step checklists. |
-| **Mayura Translate** | `https://api.sarvam.ai/translate` | Translates the plain-language summary, action checklist, and audio script into Hindi, Tamil, Telugu, Kannada, Marathi, or Bengali (`hi-IN`, `ta-IN`, `te-IN`, `kn-IN`, `mr-IN`, `bn-IN`). |
-| **Bulbul TTS** | `https://api.sarvam.ai/text-to-speech` | Synthesizes natural Indian-language speech audio (`bulbul:v2`) from the translated civic summary so citizens can listen rather than struggle with dense fine print. |
+| **Civic Document Decomposition** | `sarvam-105b` (`/v1/chat/completions`) | Breaks dense notices into plain English summaries, extracted amounts/dates/references, jargon buster terms, and action checklists (`POST /api/simplify`). |
+| **Citizen Follow-Up Q&A** | `sarvam-105b-conversations` (`/v1/chat/completions`) | Answers citizen questions about the active notice in plain, reassuring language (`POST /api/ask`). |
+| **Multilingual Translation** | `mayura:v1` + `sarvam-translate:v1` fallback (`/translate`) | Translates the summary, action checklist, speech script, and Q&A answers into Hindi, Tamil, Telugu, Kannada, Marathi, or Bengali. |
+| **Citizen Audio Narration** | `bulbul:v4-flash` (`/text-to-speech`) | Synthesizes natural Indian-language WAV audio of the translated notice and checklist so anyone can listen rather than struggle with fine print. |
+| **Voice & Triage Drawer** | `sarvam-prism`, `saaras:v4` | Embedded **Sarvam AI Studio** drawer (`public/sarvam-widget.js`) for voice dictation and civic urgency classification (`/api/sarvam/*`). |
 
----
-
-## Features
-
-- **Zero-dependency Node.js v22 server** (`server.js`) serving both static assets (`public/`) and REST APIs (`/api/*`).
-- **Dual Mode Operation**:
-  - **Live Sarvam AI Mode**: Activated automatically when `SARVAM_API_KEY` is set.
-  - **Built-in Simulation Mode**: Works immediately out-of-the-box without an API key—extracting real dates, rupee amounts, legal/civic jargon, step-by-step checklists, and localized Indian-language translations & speech scripts.
-- **Interactive Multilingual Civic UI** (`public/index.html`, `public/styles.css`, `public/app.js`):
-  - Paste any notice or load curated civic templates (Municipal Property/Water Notice, Residential Lease Addendum, Hospital Discharge & Insurance Notice, Bank KYC & Lien Warning).
-  - Switch between 6 Indian languages (`hi-IN`, `ta-IN`, `te-IN`, `kn-IN`, `mr-IN`, `bn-IN`).
-  - Interactive Action Checklist with persistent completion state saved to `data/store.json`.
-  - Audio & Speech-Script Preview (plays synthesized Bulbul WAV audio in Live mode, or interactive Web Speech / guided read-aloud preview in Simulation mode).
+When `SARVAM_API_KEY` is unset or offline, VaaniBridge runs in full **Local Simulation Mode** with regex fact extraction, jargon definitions, and localized templates.
 
 ---
 
 ## Quick Start
 
-### 1. Run in Local Simulation Mode (No API key required)
-
 ```bash
 npm start
 ```
 
-Open [http://localhost:3008](http://localhost:3008) in your browser.
+Open **http://localhost:3008** in your browser.
 
-### 2. Run with Live Sarvam AI APIs
+### Environment Variables
 
-Set `SARVAM_API_KEY` before starting the server:
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PORT` | `3008` | HTTP port |
+| `SARVAM_API_KEY` | *(unset)* | Enables Live Sarvam AI mode (auto-loaded from `.env`). |
+| `DATA_FILE` | `./data/store.json` | Custom JSON persistence path |
 
-**PowerShell (Windows):**
-```powershell
-$env:SARVAM_API_KEY = "your_sarvam_api_key_here"
-npm start
-```
+---
 
-**Bash (macOS/Linux):**
-```bash
-SARVAM_API_KEY=your_sarvam_api_key_here npm start
-```
+## 2-Minute Demo Walkthrough
 
-Optional environment variables:
-- `PORT` — HTTP port (default: `3008`)
-- `DATA_FILE` — Custom JSON persistence path (default: `./data/store.json`)
+1. **Pick a Sample Notice**: Click one of the **Quick Samples** (e.g., *Water Bill Arrears* or *Bank KYC Warning*) and select a **Target Indian Language** (`Hindi`, `Tamil`, `Telugu`, `Kannada`, `Marathi`, or `Bengali`).
+2. **Simplify, Translate & Synthesize**: Click **Simplify & Translate** to run the 3-stage Sarvam pipeline (`sarvam-105b` → `mayura:v1`/`sarvam-translate:v1` → `bulbul:v4-flash`).
+3. **Listen & Check Off Steps**: Play the generated **Bulbul TTS** audio player, inspect the **Jargon Buster** and **Key Facts Strip**, and check off items in the **Action Checklist**.
+4. **Ask a Follow-Up Question**: Under **Ask About This Notice**, type *"What happens if I miss this deadline?"* to get a translated plain-language answer (`POST /api/ask`).
+5. **CLI Smoke Test**:
+   ```bash
+   curl -X POST http://localhost:3008/api/simplify \
+     -H "Content-Type: application/json" \
+     -d '{"title":"Water Notice","text":"FINAL NOTICE: Pay Rs. 4,500 arrears within 5 days or supply will be disconnected.","targetLanguage":"hi-IN"}'
+   ```
 
-### 3. Run Tests
+---
+
+## Running Tests
 
 ```bash
 npm test
+# Optional live Sarvam SDK check:
+python sarvam_test.py
+```
+
+---
+
+## Project Structure
+
+```text
+08-open-initiative/
+├── package.json
+├── README.md
+├── server.js                 # HTTP server, 3-stage Sarvam pipeline, Q&A API, simulation fallback
+├── sarvam-suite.js           # Unified Sarvam AI client
+├── sarvam_test.py            # Python SDK live sanity check
+├── .env.example
+├── data/store.json
+├── public/
+│   ├── index.html
+│   ├── styles.css
+│   ├── app.js
+│   └── sarvam-widget.js
+└── tests/app.test.js
 ```
